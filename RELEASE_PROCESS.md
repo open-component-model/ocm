@@ -72,29 +72,32 @@ gitGraph TB:
     commit id: "VERSION 0.17.0-dev"
     commit id: "feat: some feature"
     branch "releases/v0.17"
+    branch "rc/0.17.0-rc.1"
     commit tag: "v0.17.0-rc.1" type: REVERSE
     checkout main
-    commit id: "fix: hotfix bug" type: HIGHLIGHT
-    checkout releases/v0.17
-    cherry-pick id: "fix: hotfix bug"
-    commit tag: "v0.17.0-rc.2"
-    branch "releases/v0.17.0"
-    checkout "releases/v0.17.0"
-    commit id: "VERSION 0.17.0" tag:"v0.17.0"
-    checkout main
     commit id: "VERSION 0.18.0-dev"
-    commit id: "fix: another hotfix" type: HIGHLIGHT
-    checkout releases/v0.17
-    cherry-pick id: "fix: another hotfix"
-    commit tag: "v0.17.1-rc.1"
-    branch "releases/v0.17.1"
-    checkout "releases/v0.17.1"
-    commit id: "VERSION 0.17.1" tag:"v0.17.1"
+    commit id: "fix: hotfix bug" type: HIGHLIGHT
+    checkout "releases/v0.17"
+    cherry-pick id: "fix: hotfix bug"
+    branch "rc/0.17.0-rc.2"
+    commit tag: "v0.17.0-rc.2"
+    checkout "releases/v0.17"
+    commit id: "Merge VERSION 0.17.0 PR" tag: "v0.17.0"
+    commit id: "Merge VERSION 0.17.1-dev PR"
     checkout main
-    commit id: "feat: another feature"
-    branch "releases/v0.18"
-    commit tag: "v0.18.0-rc.1"
+    commit id: "fix: another hotfix" type: HIGHLIGHT
+    checkout "releases/v0.17"
+    cherry-pick id: "fix: another hotfix"
+    branch "rc/0.17.1-rc.1"
+    commit tag: "v0.17.1-rc.1"
+    checkout "releases/v0.17"
+    commit id: "Merge VERSION 0.17.1 PR" tag: "v0.17.1"
+    commit id: "Merge VERSION 0.17.2-dev PR"
 ```
+
+The `rc/*` branches illustrate local release-candidate commits; these branches
+are not pushed. Stable tags point to reviewed release-branch commits after
+their VERSION preparation PRs merge.
 
 ### The Release Branch Creation / Cutoff
 
@@ -160,10 +163,24 @@ The transformation thus looks like
 
 ### Creating a Minor release
 
-Once a release candidate is seen as sufficiently tested, the release manager can
-promote the release candidate to a full release, by running
-[Release workflow](https://github.com/open-component-model/ocm/actions/workflows/release.yaml)
-on the release branch. Just ensure to de-select the `Release Candidate` box, when triggering.
+Once a release candidate is sufficiently tested, prepare the stable version:
+
+1. Run [Bump VERSION](./.github/workflows/release-bump-version.yaml) on the
+   `releases/v<major>.<minor>` branch with `bump-type` set to `release`.
+   Approve the normal `pull-request` environment gate. The workflow opens a
+   signed PR removing `-dev` from VERSION without incrementing the version,
+   for example `0.17.0-dev` to `0.17.0`.
+2. Review and merge that PR through the required checks. Wait for Release
+   Drafter to refresh the draft release notes.
+3. Run [Release workflow](https://github.com/open-component-model/ocm/actions/workflows/release.yaml)
+   on the same release branch with `Release Candidate` de-selected.
+
+The stable release fails its preconditions if VERSION is not already prepared.
+It tags the workflow's reviewed branch commit; it does not create a VERSION
+commit or push the release branch. Tagging after the preparation PR merges
+keeps the tag in branch history even with squash merges, so subsequent release
+notes use the stable tag as their baseline. Candidate releases do not require
+this preparation PR and still create a local VERSION commit for their RC tag.
 
 By default one should always create [release candidate](#preparing-a-minor-release-candidate)
 first (automated announcement is posted to an internal Slack channel, so the stakeholders can start testing),
@@ -192,7 +209,7 @@ Concretely this means that the following additional steps are taken:
    pre-release.
 3. The release is published to the package registries.
 4. The [`VERSION`](./VERSION) is bumped in the release branch to the next <patch>,
-   e.g. `0.17.0-dev` becomes `0.17.1-dev` via Pull Request.
+   e.g. `0.17.0` becomes `0.17.1-dev` via Pull Request.
 
 ### Creating a Patch release
 
@@ -205,9 +222,9 @@ The only difference is that now the VERSION file should contain the suffix
 `<major>.<minor>.<patch>-dev`
 (which should have automatically been bumped on the last release).
 
-This means that creating candidates for the patch or creating the release is
-equivalent by using the [`release`](./.github/workflows/release.yaml) GitHub
-Action.
+Candidate releases use the Release workflow directly. Stable patch releases
+follow the same [VERSION preparation and release steps](#creating-a-minor-release)
+as stable minor releases.
 Make sure that all patched commits have been cherry-picked from main.
 
 *NOTE: It is not valid to create a fresh commit on a patch branch without a

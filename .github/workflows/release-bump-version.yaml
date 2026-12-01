@@ -1,6 +1,17 @@
 name: Bump VERSION
 
 on:
+  workflow_dispatch:
+    inputs:
+      bump-type:
+        description: "The type of bump to perform"
+        required: true
+        default: release
+        type: choice
+        options:
+          - release
+          - minor
+          - patch
   workflow_call:
     inputs:
       ref:
@@ -9,7 +20,7 @@ on:
         default: ""
         type: string
       bump-type:
-        description: "The type of bump to perform, one of 'minor' or 'patch'"
+        description: "The type of bump to perform, one of 'release', 'minor', or 'patch'"
         required: true
         default: "patch"
         type: string
@@ -25,12 +36,17 @@ jobs:
       contents: read
     env:
       REF: ${{ inputs.ref == '' && github.ref || inputs.ref }}
+      BUMP_TYPE: ${{ inputs.bump-type }}
     steps:
       - name: Validate Input
         run: |
           set -e
-          if [[ ${{ inputs.bump-type }} != "minor" && ${{ inputs.bump-type }} != "patch" ]]; then
-            >&2 echo "Invalid bump type: ${{ inputs.bump-type }}"
+          if [[ "$BUMP_TYPE" != "release" && "$BUMP_TYPE" != "minor" && "$BUMP_TYPE" != "patch" ]]; then
+            >&2 echo "Invalid bump type: $BUMP_TYPE"
+            exit 1
+          fi
+          if [[ "$BUMP_TYPE" == "release" && "$REF" != refs/heads/releases/v* && "$REF" != releases/v* ]]; then
+            >&2 echo "Stable release preparation requires a releases/v* branch"
             exit 1
           fi
       - name: Generate token
@@ -60,10 +76,16 @@ jobs:
           set -e
 
           echo "determining next version"
-          version=$(go run ./api/version/generate bump-${{ inputs.bump-type }})
-          
-          echo "bumping main branch to $version"
-          echo $version > VERSION
+          if [[ "$BUMP_TYPE" == "release" ]]; then
+            version=$(go run ./api/version/generate print-version)
+          else
+            version=$(go run ./api/version/generate "bump-$BUMP_TYPE")
+          fi
+
+          echo "updating $REF to $version"
+          if [[ "$(cat VERSION)" != "$version" ]]; then
+            printf '%s\n' "$version" > VERSION
+          fi
 
           echo "version=$version" >> $GITHUB_OUTPUT
           echo "version after bump: $version"
@@ -86,3 +108,4 @@ jobs:
             
             ${{ inputs.bump-type == 'minor' && 'This is a minor bump, the next release will be a new minor version and signals opening of the development branch for new features.' || '' }}
             ${{ inputs.bump-type == 'patch' && 'This is a patch bump, intended to allow creation of the next patch release without manually incrementing the VERSION.' || '' }}
+            ${{ inputs.bump-type == 'release' && 'Prepare the stable release version. Merge this pull request before dispatching the Release workflow.' || '' }}
