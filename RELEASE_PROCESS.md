@@ -163,24 +163,28 @@ The transformation thus looks like
 
 ### Creating a Minor release
 
-Once a release candidate is sufficiently tested, prepare the stable version:
+Once a release candidate is sufficiently tested, start the stable release:
 
-1. Run [Bump VERSION](./.github/workflows/release-bump-version.yaml) on the
-   `releases/v<major>.<minor>` branch with `bump-type` set to `release`.
-   Approve the normal `pull-request` environment gate. The workflow opens a
-   signed PR removing `-dev` from VERSION without incrementing the version,
-   for example `0.17.0-dev` to `0.17.0`.
-2. Review and merge that PR through the required checks. Wait for Release
-   Drafter to refresh the draft release notes.
-3. Run [Release workflow](https://github.com/open-component-model/ocm/actions/workflows/release.yaml)
-   on the same release branch with `Release Candidate` de-selected.
+1. Run [Release workflow](https://github.com/open-component-model/ocm/actions/workflows/release.yaml)
+   on the `releases/v<major>.<minor>` branch with `Release Candidate` de-selected.
+2. Approve the normal `pull-request` environment gate. Release calls the
+   existing VERSION-PR workflow to open a signed PR removing `-dev` without
+   incrementing the version, for example `0.17.0-dev` to `0.17.0`. The workflow
+   summary links to that PR; no separate preparation workflow needs starting.
+3. Review and merge the VERSION PR through the required checks.
+4. Approve the `release` environment in the same workflow run only after the
+   PR has merged and the draft release notes are ready.
 
-The stable release fails its preconditions if VERSION is not already prepared.
-It tags the workflow's reviewed branch commit; it does not create a VERSION
-commit or push the release branch. Tagging after the preparation PR merges
-keeps the tag in branch history even with squash merges, so subsequent release
-notes use the stable tag as their baseline. Candidate releases do not require
-this preparation PR and still create a local VERSION commit for their RC tag.
+The same run resolves the PR's merge commit and uses that exact commit for
+component builds and stable tagging. Approving the release gate before the PR
+merges fails before builds or publication. If VERSION was already prepared,
+no new PR is needed; the run uses the commit checked out during preparation.
+
+The release workflow never pushes the release branch. Tagging after the
+preparation PR merges keeps the stable tag in branch history even with squash
+merges, so subsequent release notes use it as their baseline. Candidate
+releases skip preparation and still create a local VERSION commit for their
+RC tag.
 
 By default one should always create [release candidate](#preparing-a-minor-release-candidate)
 first (automated announcement is posted to an internal Slack channel, so the stakeholders can start testing),

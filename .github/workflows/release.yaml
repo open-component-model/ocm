@@ -24,27 +24,65 @@ jobs:
     permissions:
       contents: read
       repository-projects: read
+  prepare-release-pr:
+    name: Prepare Release VERSION PR
+    if: inputs.release_candidate == false
+    needs: release-version
+    uses: ./.github/workflows/release-bump-version.yaml
+    permissions:
+      contents: read
+    with:
+      bump-type: release
+      ref: ${{ github.ref }}
   check:
     name: Check Release Preconditions
+    # RCs skip preparation; explicitly allow that skipped ancestor in release jobs.
+    if: ${{ !cancelled() && needs.release-version.result == 'success' && (inputs.release_candidate || needs.prepare-release-pr.result == 'success') }}
     runs-on: ubuntu-latest
     environment:
       name: release
       deployment: false
     permissions:
       contents: read
+      pull-requests: read
       repository-projects: read
-    needs: release-version
+    needs: [release-version, prepare-release-pr]
     env:
       RELEASE_VERSION: ${{ needs.release-version.outputs.version }}
       RELEASE_VERSION_NO_SUFFIX: ${{ needs.release-version.outputs.version_no_suffix }}
       REF: ${{ github.ref }}
     outputs:
       draft-release-notes-body: ${{ steps.release-notes.outputs.release_notes_body }}
+      release-sha: ${{ steps.resolve-release.outputs.sha || github.sha }}
     steps:
+    - name: Resolve reviewed release commit
+      if: inputs.release_candidate == false
+      id: resolve-release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        BASE_BRANCH: ${{ github.ref_name }}
+        BASE_SHA: ${{ needs.prepare-release-pr.outputs.base-sha }}
+        PR_NUMBER: ${{ needs.prepare-release-pr.outputs.pull-request-number }}
+      run: |
+        set -euo pipefail
+        release_sha="$BASE_SHA"
+        if [[ -n "$PR_NUMBER" ]]; then
+          release_sha=$(gh pr view "$PR_NUMBER" --repo "$GH_REPO" \
+            --json state,baseRefName,mergeCommit \
+            --jq 'select(.state == "MERGED" and .baseRefName == env.BASE_BRANCH) | .mergeCommit.oid // empty')
+        fi
+        if [[ -z "$release_sha" ]]; then
+          echo "::error::Merge the VERSION pull request before approving the release environment."
+          exit 1
+        fi
+        echo "Using reviewed release commit: $release_sha"
+        echo "sha=$release_sha" >> "$GITHUB_OUTPUT"
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
+        ref: ${{ steps.resolve-release.outputs.sha || github.sha }}
     - name: Check Tag
       run: |
         set -e
@@ -63,7 +101,7 @@ jobs:
       if: inputs.release_candidate == false
       run: |
         if [[ "$(cat VERSION)" != "${RELEASE_VERSION#v}" ]]; then
-          echo "::error::Merge the release VERSION pull request before starting a stable release."
+          echo "::error::The reviewed commit must contain VERSION ${RELEASE_VERSION#v} before publication."
           exit 1
         fi
     - name: Generate token
@@ -96,10 +134,11 @@ jobs:
     name: Component CTF Builds
     uses: ./.github/workflows/components.yaml
     needs: [ check,release-version ]
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.release-version.result == 'success' }}
     with:
       version: ${{ needs.release-version.outputs.version_no_prefix }}
       upload-ctf: true
-      ref: ${{ github.ref }}
+      ref: ${{ needs.check.outputs.release-sha }}
     permissions:
       contents: read
       pull-requests: read
@@ -112,6 +151,7 @@ jobs:
     - release-version
     - components
     name: Release Build
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.release-version.result == 'success' && needs.components.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: release
@@ -145,6 +185,7 @@ jobs:
         # fetch all history so we can calculate the version and tagging
         fetch-depth: 0
         token: ${{ steps.generate_token.outputs.token }}
+        ref: ${{ needs.check.outputs.release-sha }}
 
     - name: Setup Syft
       uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
