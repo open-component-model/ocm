@@ -172,6 +172,12 @@ and after a grace period, promote the draft release to a full release.
 This promotion is currently effectively a full rebuild from the release branch,
 with the difference that the `-rc.<rc-number>` suffix is removed.
 
+The release GitHub App creates the stable [`VERSION`](./VERSION) commit on the
+release branch through GitHub's API, so GitHub signs it, and the release is tagged
+at that commit. The workflow fails if the release branch has moved since the
+workflow was started.
+Release candidates are only tagged and do not change the release branch.
+
 After the build, instead of finishing, the
 [`release`](./.github/workflows/release.yaml) GitHub Action will also publish the
 release.
