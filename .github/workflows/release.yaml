@@ -190,8 +190,8 @@ jobs:
         git config user.name "GitHub Actions Bot"
         git config user.email "<41898282+github-actions[bot]@users.noreply.github.com>"
 
-    - name: Prepare release VERSION
-      id: release-version-change
+    - name: Prepare release candidate VERSION
+      if: inputs.release_candidate == true
       run: |
         set -euo pipefail
         printf '%s' "${RELEASE_VERSION#v}" > VERSION
@@ -200,8 +200,6 @@ jobs:
           echo "::error::Expected a VERSION-only release change."
           exit 1
         fi
-        echo "parent=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-        echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
 
     - name: Resolve release bot sign-off
       if: inputs.release_candidate == false
@@ -221,48 +219,61 @@ jobs:
 
     - name: Create signed release VERSION commit
       if: inputs.release_candidate == false
-      id: release-commit
-      uses: qoomon/actions--create-commit@7102b1a8b3cb8716dc70dbeb6d774c375d779d2f # v1.2.5
-      with:
-        token: ${{ steps.generate_token.outputs.token }}
-        amend: false
-        allow-empty: false
-        skip-empty: false
-        message: |
-          Release ${{ env.RELEASE_VERSION }}
-
-          ${{ steps.release-identity.outputs.signoff }}
+      env:
+        GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+        SIGNOFF: ${{ steps.release-identity.outputs.signoff }}
+      run: |
+        set -euo pipefail
+        if [[ "$GITHUB_REF" != refs/heads/?* ]]; then
+          echo "::error::Stable releases must update a branch ref."
+          exit 1
+        fi
+        parent=$(git rev-parse HEAD)
+        version=${RELEASE_VERSION#v}
+        current_version=$(git show "${parent}:VERSION")
+        if [[ "$current_version" == "$version" ]]; then
+          echo "::error::Expected a VERSION change for the stable release."
+          exit 1
+        fi
+        contents=$(printf '%s' "$version" | base64 | tr -d '\n')
+        request=$(jq -n \
+          --arg repository "$GITHUB_REPOSITORY" \
+          --arg branch "${GITHUB_REF#refs/heads/}" \
+          --arg parent "$parent" \
+          --arg contents "$contents" \
+          --arg headline "Release $RELEASE_VERSION" \
+          --arg signoff "$SIGNOFF" \
+          --arg query 'mutation($input: CreateCommitOnBranchInput!) {
+            createCommitOnBranch(input: $input) {
+              commit { oid signature { isValid } author { name email } message }
+            }
+          }' \
+          '{query: $query, variables: {input: {
+            branch: {repositoryNameWithOwner: $repository, branchName: $branch},
+            expectedHeadOid: $parent,
+            message: {headline: $headline, body: $signoff},
+            fileChanges: {additions: [{path: "VERSION", contents: $contents}]}
+          }}}')
+        response=$(gh api graphql --method POST --input - <<< "$request")
+        if ! commit=$(jq -er '.data.createCommitOnBranch.commit.oid |
+          select(type == "string" and test("^[0-9a-f]{40}$"))' <<< "$response"); then
+          echo "::error::GitHub did not return a release commit SHA."
+          exit 1
+        fi
+        echo "Created release commit $commit"
+        if ! jq -e '.data.createCommitOnBranch.commit | . as $c |
+          .signature.isValid == true and
+          (($c.message | split("\n") | index("Signed-off-by: \($c.author.name) <\($c.author.email)>")) != null)
+        ' <<< "$response" > /dev/null; then
+          echo "::error::Release commit must be verified and signed off before tagging."
+          exit 1
+        fi
+        git fetch --no-tags origin "$commit"
+        git reset --hard "$commit"
 
     - name: Create release candidate VERSION commit
       if: inputs.release_candidate == true
       run: git commit -m "Release $RELEASE_VERSION"
-
-    - name: Verify and push stable release commit
-      if: inputs.release_candidate == false
-      env:
-        GH_TOKEN: ${{ steps.generate_token.outputs.token }}
-        COMMIT: ${{ steps.release-commit.outputs.commit }}
-        PARENT: ${{ steps.release-version-change.outputs.parent }}
-        TREE: ${{ steps.release-version-change.outputs.tree }}
-      run: |
-        set -euo pipefail
-        if [[ -z "$COMMIT" || "$(git rev-parse HEAD)" != "$COMMIT" ||
-              "$(git rev-parse HEAD^)" != "$PARENT" || "$(git rev-parse 'HEAD^{tree}')" != "$TREE" ]]; then
-          echo "::error::Release commit differs from the prepared VERSION change."
-          exit 1
-        fi
-        if ! gh api "repos/${GITHUB_REPOSITORY}/git/commits/${COMMIT}" | jq -e '
-          . as $c | .verification.verified == true and
-          (($c.message | split("\n") | index("Signed-off-by: \($c.author.name) <\($c.author.email)>")) != null)
-        ' > /dev/null; then
-          echo "::error::Release commit must be verified and signed off before publication."
-          exit 1
-        fi
-        if [[ "$GITHUB_REF" != refs/heads/* ]]; then
-          echo "::error::Stable releases must update a branch ref."
-          exit 1
-        fi
-        git push origin "HEAD:${GITHUB_REF}"
 
     - name: Create and Push Release
       run: |

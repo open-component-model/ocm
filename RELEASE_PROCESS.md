@@ -172,13 +172,16 @@ and after a grace period, promote the draft release to a full release.
 This promotion is currently effectively a full rebuild from the release branch,
 with the difference that the `-rc.<rc-number>` suffix is removed.
 
-The same workflow run uses the release GitHub App to create a GitHub-verified
-commit containing only the stable [`VERSION`](./VERSION) change and a matching
-`Signed-off-by:` trailer. It checks the commit's parent, tree, signature and
-sign-off, then pushes it to the release branch without forcing the update.
-Only after that push succeeds does it create and push the annotated release tag
-at that commit. If another commit has advanced the branch, the push fails before
-tagging; the workflow does not rebase or retry against a different source revision.
+The same workflow run uses the release GitHub App and GitHub's GraphQL API to
+create a GitHub-verified commit containing only the stable [`VERSION`](./VERSION)
+change and a matching `Signed-off-by:` trailer. The API atomically creates the
+commit and advances the release branch only if its head still matches the
+checked-out SHA. If the branch has moved, the workflow fails without rebasing or
+retrying against a different source revision.
+The workflow then verifies the returned commit's signature and sign-off, fetches
+and checks out that exact SHA, and creates and pushes the annotated release tag
+at that commit. A failure after the API update stops tagging but does not undo
+the branch update.
 Release candidates keep their local VERSION commit and tag without advancing
 the release branch. No additional dispatch or preparation pull request is needed;
 the usual environment approvals and post-release version-bump pull request remain.
