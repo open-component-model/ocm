@@ -172,19 +172,10 @@ and after a grace period, promote the draft release to a full release.
 This promotion is currently effectively a full rebuild from the release branch,
 with the difference that the `-rc.<rc-number>` suffix is removed.
 
-The same workflow run uses the release GitHub App and GitHub's GraphQL API to
-create a GitHub-verified commit containing only the stable [`VERSION`](./VERSION)
-change and a matching `Signed-off-by:` trailer. The API atomically creates the
-commit and advances the release branch only if its head still matches the
-checked-out SHA. If the branch has moved, the workflow fails without rebasing or
-retrying against a different source revision.
-Required-signature protection must apply to the release App. The workflow fetches
-and checks out the returned SHA, then creates and pushes the annotated release
-tag at that commit. A failure after the API update stops tagging but does not
-undo the branch update.
-Release candidates keep their local VERSION commit and tag without advancing
-the release branch. No additional dispatch or preparation pull request is needed;
-the usual environment approvals and post-release version-bump pull request remain.
+The release GitHub App creates the stable [`VERSION`](./VERSION) commit on the
+release branch through GitHub's API, so GitHub signs it, and the release is tagged
+at that commit. The workflow fails if the release branch has moved since checkout.
+Release candidates are only tagged and do not change the release branch.
 
 After the build, instead of finishing, the
 [`release`](./.github/workflows/release.yaml) GitHub Action will also publish the

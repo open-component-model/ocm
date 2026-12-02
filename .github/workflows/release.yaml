@@ -190,74 +190,32 @@ jobs:
         git config user.name "GitHub Actions Bot"
         git config user.email "<41898282+github-actions[bot]@users.noreply.github.com>"
 
-    - name: Prepare release candidate VERSION
-      if: inputs.release_candidate == true
+    # Stable releases put the release commit on the release branch, so release note generation
+    # (git describe) finds the tag. GitHub creates that commit, so it is signed.
+    # Release candidates only get a tag on a local commit.
+    - name: Create and Push Release
+      env:
+        GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+        RELEASE_CANDIDATE: ${{ inputs.release_candidate }}
       run: |
         set -euo pipefail
         printf '%s' "${RELEASE_VERSION#v}" > VERSION
-        git add VERSION
-        if [[ "$(git diff --cached --name-only)" != VERSION ]]; then
-          echo "::error::Expected a VERSION-only release change."
-          exit 1
+        if [[ "$RELEASE_CANDIDATE" == true ]]; then
+          git commit -m "Release $RELEASE_VERSION" VERSION
+        else
+          # shellcheck disable=SC2016 # $input is a GraphQL variable, not a shell one
+          commit=$(gh api graphql \
+            -f query='mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }' \
+            -f "input[branch][repositoryNameWithOwner]=$GITHUB_REPOSITORY" \
+            -f "input[branch][branchName]=$GITHUB_REF_NAME" \
+            -f "input[expectedHeadOid]=$(git rev-parse HEAD)" \
+            -f "input[message][headline]=Release $RELEASE_VERSION" \
+            -f "input[fileChanges][additions][][path]=VERSION" \
+            -f "input[fileChanges][additions][][contents]=$(base64 -w0 VERSION)" \
+            --jq '.data.createCommitOnBranch.commit.oid')
+          git fetch --no-tags origin "$commit"
+          git reset --hard "$commit"
         fi
-
-    - name: Resolve release bot sign-off
-      if: inputs.release_candidate == false
-      id: release-identity
-      env:
-        GH_TOKEN: ${{ steps.generate_token.outputs.token }}
-        BOT_SLUG: ${{ steps.generate_token.outputs.app-slug }}
-      run: |
-        set -euo pipefail
-        : "${BOT_SLUG:?Release App slug is required}"
-        bot_id=$(gh api "users/${BOT_SLUG}%5Bbot%5D" --jq .id)
-        if [[ ! "$bot_id" =~ ^[0-9]+$ ]]; then
-          echo "::error::Release bot user ID must be numeric."
-          exit 1
-        fi
-        echo "signoff=Signed-off-by: ${BOT_SLUG}[bot] <${bot_id}+${BOT_SLUG}[bot]@users.noreply.github.com>" >> "$GITHUB_OUTPUT"
-
-    - name: Create signed release VERSION commit
-      if: inputs.release_candidate == false
-      env:
-        GH_TOKEN: ${{ steps.generate_token.outputs.token }}
-        SIGNOFF: ${{ steps.release-identity.outputs.signoff }}
-      run: |
-        set -euo pipefail
-        if [[ "$GITHUB_REF" != refs/heads/?* ]]; then
-          echo "::error::Stable releases must update a branch ref."
-          exit 1
-        fi
-        parent=$(git rev-parse HEAD)
-        version=${RELEASE_VERSION#v}
-        current_version=$(git show "${parent}:VERSION")
-        if [[ "$current_version" == "$version" ]]; then
-          echo "::error::Expected a VERSION change for the stable release."
-          exit 1
-        fi
-        contents=$(printf '%s' "$version" | base64 | tr -d '\n')
-        commit=$(gh api graphql \
-          -f query="mutation(\$input: CreateCommitOnBranchInput!) {
-            createCommitOnBranch(input: \$input) { commit { oid } }
-          }" \
-          -f "input[branch][repositoryNameWithOwner]=$GITHUB_REPOSITORY" \
-          -f "input[branch][branchName]=${GITHUB_REF#refs/heads/}" \
-          -f "input[expectedHeadOid]=$parent" \
-          -f "input[message][headline]=Release $RELEASE_VERSION" \
-          -f "input[message][body]=$SIGNOFF" \
-          -f 'input[fileChanges][additions][][path]=VERSION' \
-          -f "input[fileChanges][additions][][contents]=$contents" \
-          --jq '.data.createCommitOnBranch.commit.oid // error("Missing release commit SHA")')
-        echo "Created release commit $commit"
-        git fetch --no-tags origin "$commit"
-        git reset --hard "$commit"
-
-    - name: Create release candidate VERSION commit
-      if: inputs.release_candidate == true
-      run: git commit -m "Release $RELEASE_VERSION"
-
-    - name: Create and Push Release
-      run: |
         git tag --annotate --message "Release $RELEASE_VERSION" "$RELEASE_VERSION"
         git push origin "refs/tags/$RELEASE_VERSION"
 
