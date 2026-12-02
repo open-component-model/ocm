@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - '**/*.md'
+      - '.github/config/markdown*'
+      - '.github/workflows/verify-md.yml'
 
 permissions:
   contents: read
