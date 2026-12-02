@@ -288,7 +288,3 @@ In case of error you can try to [Manually retrigger the publishing of ocm-cli to
 ### chocolatey
 
 [Check the `Packages in Moderation`](https://community.chocolatey.org/profiles/ocm.software#profile-moderation).
-
-### piper-ocm-cli
-
-[Update piper-ocm-cli](https://github.tools.sap/open-component-model/piper-ocm-cli/pulls).

@@ -1,4 +1,5 @@
-{ "replacementPatterns": [
+{ "aliveStatusCodes": [200, 503],
+  "replacementPatterns": [
      { "pattern": "^/", "replacement": "{{BASEURL}}/" }
   ],
   "ignorePatterns": [
