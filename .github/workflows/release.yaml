@@ -190,37 +190,34 @@ jobs:
         git config user.name "GitHub Actions Bot"
         git config user.email "<41898282+github-actions[bot]@users.noreply.github.com>"
 
+    # Stable releases put the release commit on the release branch, so release note generation
+    # (git describe) finds the tag. GitHub creates that commit, so it is signed.
+    # Release candidates only get a tag on a local commit.
     - name: Create and Push Release
       env:
-        GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
+        GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+        RELEASE_CANDIDATE: ${{ inputs.release_candidate }}
       run: |
-        # git checkout --detach HEAD
-        echo -n "${RELEASE_VERSION#v}" > VERSION
-        git add VERSION
-        git commit -m "Release $RELEASE_VERSION"
-        msg="Release ${{ env.RELEASE_VERSION }}"
-        git tag --annotate --message "${msg}" ${{ env.RELEASE_VERSION }}
-        # push the tag.
-        git push origin ${{ env.RELEASE_VERSION }}
-    # If we encounter a release (i.e. NOT a candidate), we want to keep the tag in the release branch git history
-    # by merging it (without taking over its contents).
-    # This allows tools that rely on the latest tag (such as Release Note generators or git describe)
-    # to recognize the release as the latest version.
-    # We can then use this to generate release notes based on the previous tag.
-    # If we previously built a release candidate, the tag is not merged back.
-    # That results in the tag being "omitted" / not recognized while generating release notes.
-    # This is intended, because a candidate should never influence further release notes.
-    # Example:
-    # Branch releases/v0.19
-    # - Candidate Build v0.19.0-rc.1 => no merge, release notes based on original cutoff
-    # - Actual Build v0.19.0 => merge, release notes based on original cutoff
-    # - Candidate Build v0.19.1-rc.1 => no merge, release notes based on v0.19.0 due to previous merge
-    - name: Merge Release Tag back into release branch if not a release candidate
-      if: inputs.release_candidate == false
-      run: |
-        git checkout ${{ github.ref }}
-        git merge --strategy ours ${{ env.RELEASE_VERSION }}
-        git push origin ${{ github.ref }}
+        set -euo pipefail
+        printf '%s' "${RELEASE_VERSION#v}" > VERSION
+        if [[ "$RELEASE_CANDIDATE" == true ]]; then
+          git commit -m "Release $RELEASE_VERSION" VERSION
+        else
+          # shellcheck disable=SC2016 # $input is a GraphQL variable, not a shell one
+          commit=$(gh api graphql \
+            -f query='mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }' \
+            -f "input[branch][repositoryNameWithOwner]=$GITHUB_REPOSITORY" \
+            -f "input[branch][branchName]=$GITHUB_REF_NAME" \
+            -f "input[expectedHeadOid]=$(git rev-parse HEAD)" \
+            -f "input[message][headline]=Release $RELEASE_VERSION" \
+            -f "input[fileChanges][additions][][path]=VERSION" \
+            -f "input[fileChanges][additions][][contents]=$(base64 -w0 VERSION)" \
+            --jq '.data.createCommitOnBranch.commit.oid')
+          git fetch --no-tags origin "$commit"
+          git reset --hard "$commit"
+        fi
+        git tag --annotate --message "Release $RELEASE_VERSION" "$RELEASE_VERSION"
+        git push origin "refs/tags/$RELEASE_VERSION"
 
     - name: Create GPG Token file from Secret
       run: |
