@@ -190,37 +190,84 @@ jobs:
         git config user.name "GitHub Actions Bot"
         git config user.email "<41898282+github-actions[bot]@users.noreply.github.com>"
 
-    - name: Create and Push Release
-      env:
-        GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
+    - name: Prepare release VERSION
+      id: release-version-change
       run: |
-        # git checkout --detach HEAD
-        echo -n "${RELEASE_VERSION#v}" > VERSION
+        set -euo pipefail
+        printf '%s' "${RELEASE_VERSION#v}" > VERSION
         git add VERSION
-        git commit -m "Release $RELEASE_VERSION"
-        msg="Release ${{ env.RELEASE_VERSION }}"
-        git tag --annotate --message "${msg}" ${{ env.RELEASE_VERSION }}
-        # push the tag.
-        git push origin ${{ env.RELEASE_VERSION }}
-    # If we encounter a release (i.e. NOT a candidate), we want to keep the tag in the release branch git history
-    # by merging it (without taking over its contents).
-    # This allows tools that rely on the latest tag (such as Release Note generators or git describe)
-    # to recognize the release as the latest version.
-    # We can then use this to generate release notes based on the previous tag.
-    # If we previously built a release candidate, the tag is not merged back.
-    # That results in the tag being "omitted" / not recognized while generating release notes.
-    # This is intended, because a candidate should never influence further release notes.
-    # Example:
-    # Branch releases/v0.19
-    # - Candidate Build v0.19.0-rc.1 => no merge, release notes based on original cutoff
-    # - Actual Build v0.19.0 => merge, release notes based on original cutoff
-    # - Candidate Build v0.19.1-rc.1 => no merge, release notes based on v0.19.0 due to previous merge
-    - name: Merge Release Tag back into release branch if not a release candidate
+        if [[ "$(git diff --cached --name-only)" != VERSION ]]; then
+          echo "::error::Expected a VERSION-only release change."
+          exit 1
+        fi
+        echo "parent=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
+
+    - name: Resolve release bot sign-off
       if: inputs.release_candidate == false
+      id: release-identity
+      env:
+        GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+        BOT_SLUG: ${{ steps.generate_token.outputs.app-slug }}
       run: |
-        git checkout ${{ github.ref }}
-        git merge --strategy ours ${{ env.RELEASE_VERSION }}
-        git push origin ${{ github.ref }}
+        set -euo pipefail
+        : "${BOT_SLUG:?Release App slug is required}"
+        bot_id=$(gh api "users/${BOT_SLUG}%5Bbot%5D" --jq .id)
+        if [[ ! "$bot_id" =~ ^[0-9]+$ ]]; then
+          echo "::error::Release bot user ID must be numeric."
+          exit 1
+        fi
+        echo "signoff=Signed-off-by: ${BOT_SLUG}[bot] <${bot_id}+${BOT_SLUG}[bot]@users.noreply.github.com>" >> "$GITHUB_OUTPUT"
+
+    - name: Create signed release VERSION commit
+      if: inputs.release_candidate == false
+      id: release-commit
+      uses: qoomon/actions--create-commit@7102b1a8b3cb8716dc70dbeb6d774c375d779d2f # v1.2.5
+      with:
+        token: ${{ steps.generate_token.outputs.token }}
+        amend: false
+        allow-empty: false
+        skip-empty: false
+        message: |
+          Release ${{ env.RELEASE_VERSION }}
+
+          ${{ steps.release-identity.outputs.signoff }}
+
+    - name: Create release candidate VERSION commit
+      if: inputs.release_candidate == true
+      run: git commit -m "Release $RELEASE_VERSION"
+
+    - name: Verify and push stable release commit
+      if: inputs.release_candidate == false
+      env:
+        GH_TOKEN: ${{ steps.generate_token.outputs.token }}
+        COMMIT: ${{ steps.release-commit.outputs.commit }}
+        PARENT: ${{ steps.release-version-change.outputs.parent }}
+        TREE: ${{ steps.release-version-change.outputs.tree }}
+      run: |
+        set -euo pipefail
+        if [[ -z "$COMMIT" || "$(git rev-parse HEAD)" != "$COMMIT" ||
+              "$(git rev-parse HEAD^)" != "$PARENT" || "$(git rev-parse 'HEAD^{tree}')" != "$TREE" ]]; then
+          echo "::error::Release commit differs from the prepared VERSION change."
+          exit 1
+        fi
+        if ! gh api "repos/${GITHUB_REPOSITORY}/git/commits/${COMMIT}" | jq -e '
+          . as $c | .verification.verified == true and
+          (($c.message | split("\n") | index("Signed-off-by: \($c.author.name) <\($c.author.email)>")) != null)
+        ' > /dev/null; then
+          echo "::error::Release commit must be verified and signed off before publication."
+          exit 1
+        fi
+        if [[ "$GITHUB_REF" != refs/heads/* ]]; then
+          echo "::error::Stable releases must update a branch ref."
+          exit 1
+        fi
+        git push origin "HEAD:${GITHUB_REF}"
+
+    - name: Create and Push Release
+      run: |
+        git tag --annotate --message "Release $RELEASE_VERSION" "$RELEASE_VERSION"
+        git push origin "refs/tags/$RELEASE_VERSION"
 
     - name: Create GPG Token file from Secret
       run: |
