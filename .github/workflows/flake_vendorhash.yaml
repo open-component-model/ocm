@@ -66,8 +66,5 @@ jobs:
           branch: automation/nix-flake
           delete-branch: true
           sign-commits: true
-          labels: |
-            kind/skip-release-notes
-            kind/chore
           body: |
             Update OCM CLI vendor hash (see: .github/workflows/flake_vendorhash.yaml)

@@ -10,11 +10,7 @@ updates:
           - "*"
     schedule:
       interval: "daily"
-    labels:
-      - kind/dependency
-      - kind/chore
-      - kind/skip-release-notes
-      - component/github-actions
+    labels: []
   - package-ecosystem: "gomod"
     directory: "/"
     groups:
@@ -23,9 +19,7 @@ updates:
     schedule:
       interval: "weekly"
       day: "sunday"
-    labels:
-      - kind/dependency
-      - kind/chore
+    labels: []
     # TODO: Remove when fixed https://github.com/open-component-model/ocm-project/issues/771
     ignore:
       - dependency-name: "github.com/mikefarah/yq/v4"
@@ -39,15 +33,10 @@ updates:
     schedule:
       interval: "weekly"
       day: "sunday"
-    labels:
-      - kind/dependency
-      - kind/chore
-      - kind/skip-release-notes
+    labels: []
   - package-ecosystem: docker
     directory: "/"
     schedule:
       interval: "weekly"
       day: "sunday"
-    labels:
-      - kind/dependency
-      - kind/chore
+    labels: []
