@@ -252,7 +252,8 @@ For every release branch there is a Github Action
 called [Release Drafter](./.github/workflows/release-drafter.yaml).
 This workflow generates a draft release in Github which can be formed and edited.
 The notes are generated with [`git-cliff`](https://git-cliff.org) from the commit
-titles on the release branch since the previous minor release
+titles on the release branch since the previous tag: the cutoff tag of the previous
+minor version, or the last release of the branch for a patch release
 (see [`cliff.toml`](./.github/config/cliff.toml)).
 
 Pull Requests are squash-merged with the Pull Request title as commit title,
@@ -260,8 +261,8 @@ so the title decides where a change shows up in the release notes.
 Titles must follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/#specification),
 which the [Pull Request](./.github/workflows/pull-request.yaml) workflow checks.
 Mark breaking changes with a `!` in the title, e.g. `feat!: remove deprecated flag`.
-A `BREAKING CHANGE:` footer at the end of the Pull Request description also marks
-a breaking change, because it becomes the body of the squashed commit.
+A paragraph starting with `BREAKING CHANGE:` in the Pull Request description also
+marks a breaking change, because the description becomes the body of the squashed commit.
 
 ## What is part of a release?
 

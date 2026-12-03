@@ -35,17 +35,17 @@ trim = true
 conventional_commits = true
 # Keep commits whose title is not a conventional commit, they end up in "Other Changes".
 filter_unconventional = false
-protect_breaking_commits = true
+protect_breaking_commits = false
 # Parsers match the whole commit message, including the body, so anchor them with "^".
 commit_parsers = [
   # dependabot updates for GitHub Actions and tools, and the flake vendor hash update
   { message = "^chore\\(deps\\): bump (the (ci|tools) group|.* in the (ci|tools) group)", skip = true },
   { message = "^chore: update 'flake.nix'", skip = true },
-  { message = "^feat", group = "<!-- 0 -->🚀 Features" },
+  { message = "^feat(\\(.*\\))?!?:", group = "<!-- 0 -->🚀 Features" },
   { message = "^fix\\(deps", group = "<!-- 2 -->⬆️ Dependencies" },
-  { message = "^fix", group = "<!-- 1 -->🐛 Bug Fixes" },
+  { message = "^fix(\\(.*\\))?!?:", group = "<!-- 1 -->🐛 Bug Fixes" },
   { message = "^chore\\(deps", group = "<!-- 2 -->⬆️ Dependencies" },
-  { message = "^(chore|refactor|docs|test|perf|ci)", group = "<!-- 3 -->🧰 Maintenance" },
+  { message = "^(chore|docs|test|perf)(\\(.*\\))?!?:", group = "<!-- 3 -->🧰 Maintenance" },
   # release commits created by the release workflow
   { message = "^Release v", skip = true },
   { message = ".*", group = "<!-- 9 -->Other Changes" },

@@ -10,7 +10,7 @@ on:
 
 permissions:
   contents: read
-  # A draft release is kept up-to-date listing the changes for the next minor release version of that branch.
+  # A draft release is kept up-to-date listing the changes for the next minor or patch release version of that branch.
   # The notes are generated with git-cliff from the commit titles (see .github/config/cliff.toml).
 jobs:
   release-version:
@@ -26,7 +26,7 @@ jobs:
   update_release_draft:
     needs: release-version
     permissions:
-      contents: write
+      contents: read
     runs-on: ubuntu-latest
     environment:
       name: release
