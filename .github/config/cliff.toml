@@ -1,0 +1,52 @@
+# git-cliff configuration for the release notes drafted by
+# .github/workflows/release-drafter.yaml.
+# https://git-cliff.org/docs/configuration
+#
+# The notes are built from commit titles. PRs are squash-merged with the PR title as
+# commit title, so the PR title decides the section. The drafter calls git-cliff with
+# the range <previous minor cutoff tag>..HEAD, e.g. v0.56..releases/v0.57.
+
+[changelog]
+# Bullets use "*" because hack/collapse/auto_collapse.sh counts lines starting with "*".
+body = """
+## What's Changed
+{% set breaking = commits | filter(attribute="breaking", value=true) %}\
+{% if breaking | length > 0 %}
+### ‼️ Breaking Changes
+{% for commit in breaking %}\
+* {{ commit.raw_message | split(pat="\n") | first }}
+{% endfor %}\
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}{% if not commit.breaking %}\
+* {{ commit.raw_message | split(pat="\n") | first }}
+{% endif %}{% endfor %}\
+{% endfor %}
+"""
+trim = true
+
+[git]
+conventional_commits = true
+# Keep commits whose title is not a conventional commit, they end up in "Other Changes".
+filter_unconventional = false
+protect_breaking_commits = true
+# Parsers match the whole commit message, including the body, so anchor them with "^".
+commit_parsers = [
+  # dependabot updates for GitHub Actions and tools, and the flake vendor hash update
+  { message = "^chore\\(deps\\): bump (the (ci|tools) group|.* in the (ci|tools) group)", skip = true },
+  { message = "^chore: update 'flake.nix'", skip = true },
+  { message = "^feat", group = "<!-- 0 -->🚀 Features" },
+  { message = "^fix\\(deps", group = "<!-- 2 -->⬆️ Dependencies" },
+  { message = "^fix", group = "<!-- 1 -->🐛 Bug Fixes" },
+  { message = "^chore\\(deps", group = "<!-- 2 -->⬆️ Dependencies" },
+  { message = "^(chore|refactor|docs|test|perf|ci)", group = "<!-- 3 -->🧰 Maintenance" },
+  # release commits created by the release workflow
+  { message = "^Release v", skip = true },
+  { message = ".*", group = "<!-- 9 -->Other Changes" },
+]
+filter_commits = false
+# Only final releases count as releases. This ignores the vX.Y cutoff tags and the
+# release candidate tags inside the range.
+tag_pattern = "^v\\d+\\.\\d+\\.\\d+$"
+sort_commits = "oldest"

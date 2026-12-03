@@ -250,9 +250,16 @@ thus don't have to be explicitly handled by the release manager.
 
 For every release branch there is a Github Action
 called [Release Drafter](./.github/workflows/release-drafter.yaml).
-This workflow interprets the Pull Requests merged against main and the release
-branches and generates a draft release
-in Github which can be formed and edited.
+This workflow generates a draft release in Github which can be formed and edited.
+The notes are generated with [`git-cliff`](https://git-cliff.org) from the commit
+titles on the release branch since the previous minor release
+(see [`cliff.toml`](./.github/config/cliff.toml)).
+
+Pull Requests are squash-merged with the Pull Request title as commit title,
+so the title decides where a change shows up in the release notes.
+Titles must follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/#specification),
+which the [Pull Request](./.github/workflows/pull-request.yaml) workflow checks.
+Mark breaking changes with a `!` in the title, e.g. `feat!: remove deprecated flag`.
 
 ## What is part of a release?
 
