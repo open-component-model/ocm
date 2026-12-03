@@ -13,6 +13,16 @@ on:
         required: true
         default: "patch"
         type: string
+    # Environment secrets of the pull-request environment. Callers must pass
+    # them by name: a called workflow only receives the secrets its caller
+    # passes, and the job that sets `environment` then gets the environment's
+    # value. Secrets that are not passed resolve to empty strings.
+    # https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow
+    secrets:
+      OCM_BOT_PULL_REQUEST_CLIENT_ID:
+        required: true
+      OCM_BOT_PULL_REQUEST_PRIV_KEY:
+        required: true
 
 jobs:
   create-bump-pr:
