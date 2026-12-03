@@ -260,6 +260,8 @@ so the title decides where a change shows up in the release notes.
 Titles must follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/#specification),
 which the [Pull Request](./.github/workflows/pull-request.yaml) workflow checks.
 Mark breaking changes with a `!` in the title, e.g. `feat!: remove deprecated flag`.
+A `BREAKING CHANGE:` footer at the end of the Pull Request description also marks
+a breaking change, because it becomes the body of the squashed commit.
 
 ## What is part of a release?
 

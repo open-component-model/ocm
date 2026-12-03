@@ -17,11 +17,16 @@ body = """
 * {{ commit.raw_message | split(pat="\n") | first }}
 {% endfor %}\
 {% endif %}\
-{% for group, commits in commits | group_by(attribute="group") %}
+{% for group, commits in commits | group_by(attribute="group") %}\
+{# Breaking commits are listed above only. filter(value=false) would also drop #}\
+{# unconventional commits, which have no "breaking" value, so count instead. #}\
+{% set breaking_in_group = commits | filter(attribute="breaking", value=true) %}\
+{% if commits | length > breaking_in_group | length %}
 ### {{ group | striptags | trim }}
 {% for commit in commits %}{% if not commit.breaking %}\
 * {{ commit.raw_message | split(pat="\n") | first }}
 {% endif %}{% endfor %}\
+{% endif %}\
 {% endfor %}
 """
 trim = true

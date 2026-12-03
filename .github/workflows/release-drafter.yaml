@@ -46,7 +46,6 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
       - name: Find previous tag
-        id: previous-tag
         env:
           REF: ${{ github.ref }}
         run: |
@@ -69,22 +68,22 @@ jobs:
           fi
 
           echo "Generating release notes for ${RELEASE_VERSION} starting from ${previous_tag} to HEAD"
-          echo "tag=${previous_tag}" >> "$GITHUB_OUTPUT"
+          # job env, so that the next steps, including the git-cliff action, read it as a variable
+          echo "PREVIOUS_TAG=${previous_tag}" >> "$GITHUB_ENV"
       - name: Generate release notes with git-cliff
         uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
         with:
           version: v2.14.2
           config: .github/config/cliff.toml
           args: >-
-            --tag "${{ env.RELEASE_VERSION }}"
+            --tag "$RELEASE_VERSION"
             -o "$RUNNER_TEMP/release_notes.md"
-            -- "${{ steps.previous-tag.outputs.tag }}..HEAD"
+            -- "$PREVIOUS_TAG..HEAD"
       - name: Setup Release with gh
         env:
           COLLAPSE_THRESHOLD: 5
           REF: ${{ github.ref }}
           REPO: ${{ github.repository }}
-          PREVIOUS_TAG: ${{ steps.previous-tag.outputs.tag }}
           GH_TOKEN: ${{ steps.generate_token.outputs.token }}
         run: |
           if [[ ! -s $RUNNER_TEMP/release_notes.md ]]; then
@@ -99,22 +98,22 @@ jobs:
           bash hack/collapse/auto_collapse.sh "$RUNNER_TEMP/release_notes.md" "$RUNNER_TEMP/release_notes_processed.md" "${COLLAPSE_THRESHOLD}"
           notes=$(cat "$RUNNER_TEMP/release_notes_processed.md")
 
-          echo "Release Notes generated for ${{env.RELEASE_VERSION}}:"
+          echo "Release Notes generated for ${RELEASE_VERSION}:"
           echo "${notes}"
           
-          echo "Verifying if release ${{env.RELEASE_VERSION}} already exists"
-          if [[ -z $(gh release list -R ${REPO} --json name -q '.[] | select(.name == "${{env.RELEASE_VERSION}}")') ]]; then
-            echo "Release ${{env.RELEASE_VERSION}} does not exist yet, creating from scratch"
-            gh release create ${{env.RELEASE_VERSION}} \
-              --title "${{env.RELEASE_VERSION}}" \
+          echo "Verifying if release ${RELEASE_VERSION} already exists"
+          if [[ -z $(gh release list -R "${REPO}" --json name | jq -r --arg v "${RELEASE_VERSION}" '.[] | select(.name == $v) | .name') ]]; then
+            echo "Release ${RELEASE_VERSION} does not exist yet, creating from scratch"
+            gh release create "${RELEASE_VERSION}" \
+              --title "${RELEASE_VERSION}" \
               --notes "${notes}" \
               --draft \
               --latest=false \
               --target "${REF}" \
-              -R ${REPO}
+              -R "${REPO}"
           else
-            echo "Release ${{env.RELEASE_VERSION}} already exists, updating existing..."
-            gh release edit ${{env.RELEASE_VERSION}} \
+            echo "Release ${RELEASE_VERSION} already exists, updating existing..."
+            gh release edit "${RELEASE_VERSION}" \
               --notes "${notes}" \
-              -R ${REPO}
+              -R "${REPO}"
           fi
