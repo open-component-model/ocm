@@ -28,7 +28,9 @@ const (
 	componentVersion = "1.0.0"
 	resourceName     = "hello-image"
 	resourceVersion  = "1.0.0"
-	imageReference   = "ghcr.io/open-component-model/ocm:latest"
+	// Pinned by digest: the test expects an index with platform manifests plus BuildKit
+	// provenance attestations. :latest now points at the release image, which has none.
+	imageReference = "ghcr.io/open-component-model/ocm@sha256:1c40dceafa4a0935d22453c81e421d6a2d07b99e45d80a3358f08cd97fbd4e47"
 )
 
 func gunzipToTar(tgzPath string) (string, error) {

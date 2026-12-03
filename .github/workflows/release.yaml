@@ -322,6 +322,10 @@ jobs:
     needs: release
     permissions:
       contents: read
+    # pull-request environment secrets, see release-bump-version.yaml
+    secrets:
+      OCM_BOT_PULL_REQUEST_CLIENT_ID: ${{ secrets.OCM_BOT_PULL_REQUEST_CLIENT_ID }}
+      OCM_BOT_PULL_REQUEST_PRIV_KEY: ${{ secrets.OCM_BOT_PULL_REQUEST_PRIV_KEY }}
     with:
       bump-type: patch
       ref: ${{ github.ref }}
