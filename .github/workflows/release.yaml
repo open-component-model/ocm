@@ -193,6 +193,8 @@ jobs:
     # Stable releases put the release commit on the release branch, so release note generation
     # (git describe) finds the tag. GitHub creates that commit, so it is signed.
     # Release candidates only get a tag on a local commit.
+    # Its title follows Conventional Commits, like the titles of squash-merged pull requests;
+    # .github/config/cliff.toml leaves it out of the release notes.
     - name: Create and Push Release
       env:
         GH_TOKEN: ${{ steps.generate_token.outputs.token }}
@@ -201,7 +203,7 @@ jobs:
         set -euo pipefail
         printf '%s' "${RELEASE_VERSION#v}" > VERSION
         if [[ "$RELEASE_CANDIDATE" == true ]]; then
-          git commit -m "Release $RELEASE_VERSION" VERSION
+          git commit -m "chore: release $RELEASE_VERSION" VERSION
         else
           # shellcheck disable=SC2016 # $input is a GraphQL variable, not a shell one
           commit=$(gh api graphql \
@@ -209,7 +211,7 @@ jobs:
             -f "input[branch][repositoryNameWithOwner]=$GITHUB_REPOSITORY" \
             -f "input[branch][branchName]=$GITHUB_REF_NAME" \
             -f "input[expectedHeadOid]=$(git rev-parse HEAD)" \
-            -f "input[message][headline]=Release $RELEASE_VERSION" \
+            -f "input[message][headline]=chore: release $RELEASE_VERSION" \
             -f "input[fileChanges][additions][][path]=VERSION" \
             -f "input[fileChanges][additions][][contents]=$(base64 -w0 VERSION)" \
             --jq '.data.createCommitOnBranch.commit.oid')
