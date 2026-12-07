@@ -41,12 +41,14 @@ commit_parsers = [
   # dependabot updates for GitHub Actions and tools, and the flake vendor hash update
   { message = "^chore\\(deps\\): bump (the (ci|tools) group|.* in the (ci|tools) group)", skip = true },
   { message = "^chore: update 'flake.nix'", skip = true },
+  # release commits created by the release workflow
+  { message = "^chore: release v", skip = true },
   { message = "^feat(\\(.*\\))?!?:", group = "<!-- 0 -->🚀 Features" },
   { message = "^fix\\(deps", group = "<!-- 2 -->⬆️ Dependencies" },
   { message = "^fix(\\(.*\\))?!?:", group = "<!-- 1 -->🐛 Bug Fixes" },
   { message = "^chore\\(deps", group = "<!-- 2 -->⬆️ Dependencies" },
   { message = "^(chore|docs|test|perf)(\\(.*\\))?!?:", group = "<!-- 3 -->🧰 Maintenance" },
-  # release commits created by the release workflow
+  # release commits created by the release workflow before it used Conventional Commits
   { message = "^Release v", skip = true },
   { message = ".*", group = "<!-- 9 -->Other Changes" },
 ]
