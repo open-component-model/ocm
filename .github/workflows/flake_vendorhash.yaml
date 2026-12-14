@@ -35,7 +35,7 @@ jobs:
           # Upstream Nix only: the action installs Determinate Nix by default since v21,
           # and its nix.conf is not compatible with upstream Nix.
           determinate: false
-          nix-package-url: https://releases.nixos.org/nix/nix-2.31.0/nix-2.31.0-x86_64-linux.tar.xz
+          nix-package-url: https://releases.nixos.org/nix/nix-2.35.6/nix-2.35.6-x86_64-linux.tar.xz
       - name: Update flake.lock
         run: nix flake update
       - name: Update ocm vendor hash
