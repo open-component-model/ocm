@@ -233,11 +233,11 @@ jobs:
         echo "GPG_KEY_PATH=ocm-releases-key.gpg" >> $GITHUB_ENV
 
     - name: Setup Release Notes as File to make it readable by GoReleaser
+      env:
+        # The notes are commit subjects; write them verbatim, never as shell source.
+        RELEASE_NOTES_BODY: ${{ needs.check.outputs.draft-release-notes-body }}
       run: |
-        touch $RUNNER_TEMP/RELEASE_NOTES.md
-        cat > $RUNNER_TEMP/RELEASE_NOTES.md << EOF
-        ${{ needs.check.outputs.draft-release-notes-body }}
-        EOF
+        printf '%s\n' "$RELEASE_NOTES_BODY" > "$RUNNER_TEMP/RELEASE_NOTES.md"
         echo "RELEASE_NOTES=$RUNNER_TEMP/RELEASE_NOTES.md" >> $GITHUB_ENV
         cat $RUNNER_TEMP/RELEASE_NOTES.md
     - name: Run GoReleaser
