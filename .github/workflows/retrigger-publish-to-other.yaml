@@ -66,7 +66,7 @@ jobs:
           cat versions.txt
           exit 1
         fi
-        echo "RELEASE_VERSION=$(echo ${VERSION} )" >> $GITHUB_ENV
+        echo "RELEASE_VERSION=$(echo "${VERSION}")" >> $GITHUB_ENV
     - name: Publish Event
       uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4.0.1
       with:
