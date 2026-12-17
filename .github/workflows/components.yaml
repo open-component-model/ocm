@@ -96,6 +96,9 @@ jobs:
       # This is because we have huge storage requirements for our cache because of the mass of dependencies
       - name: Restore / Reuse Cache from central build
         id: cache-golang-restore
+        # Releases call this workflow from workflow_dispatch and build without a cache,
+        # so nothing cached ends up in a released component.
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         # Only Restore, not build another cache (too big)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
