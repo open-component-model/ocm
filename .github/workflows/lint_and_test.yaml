@@ -118,7 +118,6 @@ jobs:
 
   codespell: # call reusable workflow from central '.github' repo
     uses: open-component-model/.github/.github/workflows/codespell.yml@main
-    secrets: inherit
     with:
       codespell-ignore: .github/config/wordlist.txt
       codespell-files-glob: ./**/*.y*ml ./**/*.go

@@ -11,4 +11,3 @@ permissions:
 jobs:
   stale:  # call reusable workflow from central '.github' repo
     uses: open-component-model/.github/.github/workflows/stale.yml@main
-    secrets: inherit
