@@ -84,10 +84,12 @@ jobs:
           echo "No draft release notes found for ${{ env.RELEASE_VERSION_NO_SUFFIX }}"
           exit 1
         fi
+        # A random delimiter, so no line of the notes can end the value early.
+        delimiter="EOF_$(openssl rand -hex 16)"
         {
-            echo 'release_notes_body<<EOF'
+            echo "release_notes_body<<${delimiter}"
             echo "${RELEASE_BODY}"
-            echo 'EOF'
+            echo "${delimiter}"
         } >> $GITHUB_OUTPUT
   components:
     name: Component CTF Builds
