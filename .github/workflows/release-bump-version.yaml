@@ -39,10 +39,12 @@ jobs:
       REF: ${{ inputs.ref == '' && github.ref || inputs.ref }}
     steps:
       - name: Validate Input
+        env:
+          BUMP_TYPE: ${{ inputs.bump-type }}
         run: |
           set -e
-          if [[ ${{ inputs.bump-type }} != "minor" && ${{ inputs.bump-type }} != "patch" ]]; then
-            >&2 echo "Invalid bump type: ${{ inputs.bump-type }}"
+          if [[ "${BUMP_TYPE}" != "minor" && "${BUMP_TYPE}" != "patch" ]]; then
+            >&2 echo "Invalid bump type: ${BUMP_TYPE}"
             exit 1
           fi
       - name: Generate token
@@ -69,11 +71,13 @@ jobs:
           cache: 'false'
       - name: Version Bump
         id: version-bump
+        env:
+          BUMP_TYPE: ${{ inputs.bump-type }}
         run: |
           set -e
 
           echo "determining next version"
-          version=$(go run ./api/version/generate bump-${{ inputs.bump-type }})
+          version=$(go run ./api/version/generate bump-"${BUMP_TYPE}")
           
           echo "bumping main branch to $version"
           echo $version > VERSION

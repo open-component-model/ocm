@@ -108,16 +108,19 @@ jobs:
         env:
           cache_name: ocm-cli-latest-go-cache # needs to be the same key in the end as in the build step
       - name: CTF
+        env:
+          COMPONENT: ${{ matrix.component }}
+          VERSION: ${{ inputs.version }}
         run: |
-          cd components/${{ matrix.component }}
+          cd "components/${COMPONENT}"
           
           PATH=$PATH:$(go env GOPATH)/bin \
-          CTF_TYPE=${{ env.CTF_TYPE }} \
-          VERSION=${{ inputs.version }} \
-          PLATFORMS="${{ env.PLATFORMS }}" \
-          IMAGE_PLATFORMS="${{ env.IMAGE_PLATFORMS }}" \
-          BUILDX_CACHE_REF=${{ env.BUILDX_CACHE_REF_BASE }}:${{ matrix.component }} \
-          BUILDX_CACHE_PUSH=${{ env.BUILDX_CACHE_PUSH }} \
+          CTF_TYPE="${CTF_TYPE}" \
+          VERSION="${VERSION}" \
+          PLATFORMS="${PLATFORMS}" \
+          IMAGE_PLATFORMS="${IMAGE_PLATFORMS}" \
+          BUILDX_CACHE_REF="${BUILDX_CACHE_REF_BASE}:${COMPONENT}" \
+          BUILDX_CACHE_PUSH="${BUILDX_CACHE_PUSH}" \
           make \
             ctf descriptor describe
       - name: Upload CTF
