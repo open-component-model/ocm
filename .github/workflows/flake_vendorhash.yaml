@@ -8,6 +8,8 @@ on:
     - go.mod
     - go.sum
 
+permissions: {}
+
 jobs:
   updateVendorHash:
     runs-on: ubuntu-latest

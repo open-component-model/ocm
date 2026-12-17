@@ -10,4 +10,4 @@ permissions:
   pull-requests: write
 jobs:
   stale:  # call reusable workflow from central '.github' repo
-    uses: open-component-model/.github/.github/workflows/stale.yml@main
+    uses: open-component-model/.github/.github/workflows/stale.yml@f41bb3852d5f3a1016c02d8735afcff30cb62b6e # main

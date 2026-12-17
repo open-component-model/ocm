@@ -27,6 +27,8 @@ on:
         description: "The base version to use, without any suffix, e.g. v0.18.0-rc.1 => v0.18.0"
         value: ${{ jobs.get-release-version.outputs.base-version }}
 
+permissions: {}
+
 jobs:
   get-release-version:
     name: Get Release Version

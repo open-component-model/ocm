@@ -21,6 +21,8 @@ on:
       - '.github/config/latest.yml'
       - '.github/workflows/validate-release-build.yaml'
 
+permissions: {}
+
 jobs:
   validate-release-build:
     name: Validate release build (all targets, no publish)

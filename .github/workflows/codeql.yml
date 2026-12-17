@@ -20,6 +20,8 @@ on:
     - cron: '26 14 * * 2'
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})

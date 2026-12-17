@@ -24,6 +24,8 @@ on:
       OCM_BOT_PULL_REQUEST_PRIV_KEY:
         required: true
 
+permissions: {}
+
 jobs:
   create-bump-pr:
     name: "Pull Request"

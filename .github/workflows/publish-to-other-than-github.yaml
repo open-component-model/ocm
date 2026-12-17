@@ -124,6 +124,7 @@ jobs:
       with: # OCM Bot (release)
         client-id: ${{ secrets.OCM_BOT_RELEASE_CLIENT_ID }}
         private-key: ${{ secrets.OCM_BOT_RELEASE_PRIV_KEY }}
+        permission-contents: read
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
@@ -150,6 +151,8 @@ jobs:
         client-id: ${{ secrets.OCM_BOT_RELEASE_CLIENT_ID }}
         private-key: ${{ secrets.OCM_BOT_RELEASE_PRIV_KEY }}
         owner: ${{ github.repository_owner }}
+        repositories: open-component-model
+        permission-contents: write # create the repository_dispatch event
     - name: Publish Release Event
       uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4.0.1
       with:
