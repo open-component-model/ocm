@@ -8,9 +8,7 @@ name: Release Branch Cutoff
 on:
   workflow_dispatch:
 
-permissions:
-  # Necessary to write the branch
-  contents: write
+permissions: {}
 
 jobs:
   cutoff-preconditions:

@@ -38,10 +38,8 @@ jobs:
     environment:
       name: release
       deployment: false
-    permissions:
-      contents: write
-      id-token: write
-      packages: write
+    # Every API call uses the App token below; the job token needs nothing.
+    permissions: {}
     steps:
     - name: Generate token
       id: generate_token
