@@ -26,7 +26,9 @@ jobs:
       REPO: open-component-model/homebrew-tap
     steps:
     - name: Ensure proper version
-      run: echo "RELEASE_VERSION=$(echo ${{ github.event.client_payload.version }} | tr -d ['v'])" >> $GITHUB_ENV
+      env:
+        PAYLOAD_VERSION: ${{ github.event.client_payload.version }}
+      run: echo "RELEASE_VERSION=$(echo "${PAYLOAD_VERSION}" | tr -d ['v'])" >> $GITHUB_ENV
     - name: Generate token
       id: generate_token
       uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v2
@@ -40,12 +42,14 @@ jobs:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
+        persist-credentials: false
         path: tap
         repository: ${{ env.REPO }}
         token: ${{ steps.generate_token.outputs.token }}
     - name: Get Update Script
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
+        persist-credentials: false
         path: scripts
         sparse-checkout: |
           hack/brew
@@ -87,7 +91,9 @@ jobs:
       deployment: false
     steps:
     - name: Ensure proper version
-      run: echo "RELEASE_VERSION=$(echo ${{ github.event.client_payload.version }} | tr -d ['v'])" >> $GITHUB_ENV
+      env:
+        PAYLOAD_VERSION: ${{ github.event.client_payload.version }}
+      run: echo "RELEASE_VERSION=$(echo "${PAYLOAD_VERSION}" | tr -d ['v'])" >> $GITHUB_ENV
     - name: Install SSH key
       uses: shimataro/ssh-key-action@87a8f067114a8ce263df83e9ed5c849953548bc3 # v2.8.1
       with:
@@ -115,8 +121,10 @@ jobs:
       deployment: false
     steps:
     - name: Ensure proper version
+      env:
+        PAYLOAD_VERSION: ${{ github.event.client_payload.version }}
       run: |
-        $version = "${{ github.event.client_payload.version }}" -replace 'v'
+        $version = "$env:PAYLOAD_VERSION" -replace 'v'
         echo "RELEASE_VERSION=$version" | Out-File $env:GITHUB_ENV
     - name: Generate token
       id: generate_token
@@ -124,9 +132,11 @@ jobs:
       with: # OCM Bot (release)
         client-id: ${{ secrets.OCM_BOT_RELEASE_CLIENT_ID }}
         private-key: ${{ secrets.OCM_BOT_RELEASE_PRIV_KEY }}
+        permission-contents: read
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
+        persist-credentials: false
         token: ${{ steps.generate_token.outputs.token }}
     - name: Update Chocolatey package
       run: |
@@ -142,7 +152,9 @@ jobs:
     if: github.event.client_payload.push-to-website && github.event.client_payload.version != ''
     steps:
     - name: Ensure proper version
-      run: echo "RELEASE_VERSION=$(echo ${{ github.event.client_payload.version }})" >> $GITHUB_ENV
+      env:
+        PAYLOAD_VERSION: ${{ github.event.client_payload.version }}
+      run: echo "RELEASE_VERSION=$(echo "${PAYLOAD_VERSION}")" >> $GITHUB_ENV
     - name: Generate token
       id: generate_token
       uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v2
@@ -150,6 +162,8 @@ jobs:
         client-id: ${{ secrets.OCM_BOT_RELEASE_CLIENT_ID }}
         private-key: ${{ secrets.OCM_BOT_RELEASE_PRIV_KEY }}
         owner: ${{ github.repository_owner }}
+        repositories: open-component-model
+        permission-contents: write # create the repository_dispatch event
     - name: Publish Release Event
       uses: peter-evans/repository-dispatch@28959ce8df70de7be546dd1250a005dd32156697 # v4.0.1
       with:

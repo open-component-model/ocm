@@ -20,6 +20,8 @@ on:
     - cron: '26 14 * * 2'
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
@@ -64,6 +66,8 @@ jobs:
 
     - name: Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
 
 
     - name: Setup Go
@@ -120,13 +124,3 @@ jobs:
       uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
       with:
         category: "/language:${{matrix.language}}"
-
-  # gosec:
-  #   permissions:
-  #     # Required to upload SARIF files
-  #     security-events: write
-  #     # for actions/checkout to fetch code
-  #     contents: read
-  #   # call reusable workflow from central '.github' repo
-  #   uses: open-component-model/.github/.github/workflows/code-scan.yml@main
-  #   secrets: inherit

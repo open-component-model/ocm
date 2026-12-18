@@ -40,9 +40,11 @@ jobs:
         with: # OCM Bot (release)
           client-id: ${{ secrets.OCM_BOT_RELEASE_CLIENT_ID }}
           private-key: ${{ secrets.OCM_BOT_RELEASE_PRIV_KEY }}
+          permission-contents: write # create and edit the draft release
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
           fetch-tags: true
       - name: Find previous tag

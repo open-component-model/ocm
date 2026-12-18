@@ -14,6 +14,8 @@ on:
         required: true
         default: "rc.1"
 
+permissions: {}
+
 jobs:
   release-version:
     name: Release Version
@@ -44,6 +46,7 @@ jobs:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
+        persist-credentials: false
         fetch-depth: 0
     - name: Check Tag
       run: |
@@ -65,6 +68,7 @@ jobs:
       with: # OCM Bot (release)
         client-id: ${{ secrets.OCM_BOT_RELEASE_CLIENT_ID }}
         private-key: ${{ secrets.OCM_BOT_RELEASE_PRIV_KEY }}
+        permission-contents: write # draft releases are only listed with push access
     - name: Ensure existing Draft Release Notes exist
       id: release-notes
       shell: bash
@@ -80,10 +84,12 @@ jobs:
           echo "No draft release notes found for ${{ env.RELEASE_VERSION_NO_SUFFIX }}"
           exit 1
         fi
+        # A random delimiter, so no line of the notes can end the value early.
+        delimiter="EOF_$(openssl rand -hex 16)"
         {
-            echo 'release_notes_body<<EOF'
+            echo "release_notes_body<<${delimiter}"
             echo "${RELEASE_BODY}"
-            echo 'EOF'
+            echo "${delimiter}"
         } >> $GITHUB_OUTPUT
   components:
     name: Component CTF Builds
@@ -132,12 +138,14 @@ jobs:
       with: # OCM Bot (release)
         client-id: ${{ secrets.OCM_BOT_RELEASE_CLIENT_ID }}
         private-key: ${{ secrets.OCM_BOT_RELEASE_PRIV_KEY }}
+        permission-contents: write # release commit, tag push, repository_dispatch
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         # fetch all history so we can calculate the version and tagging
         fetch-depth: 0
-        token: ${{ steps.generate_token.outputs.token }}
+        # Persisted for fetching the release commit and pushing the tag below.
+        token: ${{ steps.generate_token.outputs.token }} # zizmor: ignore[artipacked]
 
     - name: Setup Syft
       uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
@@ -163,28 +171,6 @@ jobs:
         go-version-file: '${{ github.workspace }}/go.mod'
         check-latest: false
         cache: false
-    - name: Get go environment for use with cache
-      run: |
-        echo "go_cache=$(go env GOCACHE)" >> $GITHUB_ENV
-        echo "go_modcache=$(go env GOMODCACHE)" >> $GITHUB_ENV
-      # This step will only reuse the go mod and build cache from main made during the Build,
-      # see push_ocm.yaml => "ocm-cli-latest" Job
-      # This means it never caches by itself and PRs cannot cause cache pollution / thrashing
-      # This is because we have huge storage requirements for our cache because of the mass of dependencies
-    - name: Restore / Reuse Cache from central build
-      id: cache-golang-restore
-      # Only Restore, not build another cache (too big)
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: |
-          ${{ env.go_cache }}
-          ${{ env.go_modcache }}
-        key: ${{ env.cache_name }}-${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}-${{ hashFiles('**/go.mod') }}
-        restore-keys: |
-          ${{ env.cache_name }}-${{ runner.os }}-go-
-      env:
-        cache_name: ocm-cli-latest-go-cache # needs to be the same key in the end as in the build step
-
     - name: Setup git config
       run: |
         git config user.name "GitHub Actions Bot"
@@ -227,11 +213,11 @@ jobs:
         echo "GPG_KEY_PATH=ocm-releases-key.gpg" >> $GITHUB_ENV
 
     - name: Setup Release Notes as File to make it readable by GoReleaser
+      env:
+        # The notes are commit subjects; write them verbatim, never as shell source.
+        RELEASE_NOTES_BODY: ${{ needs.check.outputs.draft-release-notes-body }}
       run: |
-        touch $RUNNER_TEMP/RELEASE_NOTES.md
-        cat > $RUNNER_TEMP/RELEASE_NOTES.md << EOF
-        ${{ needs.check.outputs.draft-release-notes-body }}
-        EOF
+        printf '%s\n' "$RELEASE_NOTES_BODY" > "$RUNNER_TEMP/RELEASE_NOTES.md"
         echo "RELEASE_NOTES=$RUNNER_TEMP/RELEASE_NOTES.md" >> $GITHUB_ENV
         cat $RUNNER_TEMP/RELEASE_NOTES.md
     - name: Run GoReleaser
