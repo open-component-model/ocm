@@ -81,3 +81,45 @@ func TestUpload(t *testing.T) {
 	}
 
 }
+
+func TestArtifactoryUploadResponseToHelmAccessSpec(t *testing.T) {
+	const artifactory = "https://mocked.artifactory.localhost:9999"
+	const helmAPI = artifactory + "/artifactory/api/helm"
+
+	for _, tc := range []struct {
+		name     string
+		repo     string
+		expected string
+	}{
+		{name: "repository key", repo: "repo", expected: helmAPI + "/repo"},
+		{name: "repository key with dots, dashes and underscores", repo: "my-helm.local_1", expected: helmAPI + "/my-helm.local_1"},
+		{name: "parent directory", repo: "..", expected: helmAPI},
+		{name: "path above the helm api", repo: "../../evil", expected: helmAPI + "/evil"},
+		{name: "path above the host root", repo: "../../../../evil", expected: helmAPI + "/evil"},
+		{name: "nested path", repo: "repo/../../../evil/charts", expected: helmAPI + "/evil%2Fcharts"},
+		{name: "encoded dot segments and slash", repo: "%2e%2e%2fevil", expected: helmAPI + "/%252e%252e%252fevil"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			res := ArtifactoryUploadResponse{
+				Repo:        tc.repo,
+				DownloadUri: artifactory + "/path/to/repo/chart-1.0.0.tgz",
+			}
+
+			accessSpec, err := res.ToHelmAccessSpec()
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			helmAccessSpec, ok := accessSpec.(*helm.AccessSpec)
+			if !ok {
+				t.Fatalf("unexpected cast failure to helm access spec")
+			}
+			if helmAccessSpec.HelmRepository != tc.expected {
+				t.Fatalf("unexpected helm repository %q, expected %q", helmAccessSpec.HelmRepository, tc.expected)
+			}
+			if specChart := helmAccessSpec.GetChartName(); specChart != "chart" {
+				t.Fatalf("unexpected chart name: %v", specChart)
+			}
+		})
+	}
+}
