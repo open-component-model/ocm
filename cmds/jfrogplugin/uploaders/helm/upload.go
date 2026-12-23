@@ -128,7 +128,10 @@ func (r *ArtifactoryUploadResponse) ToHelmAccessSpec() (ppi.AccessSpec, error) {
 	}
 
 	urlp.Path = ""
-	urlp = urlp.JoinPath("artifactory", "api", "helm", r.Repo)
+	// The repository key comes from the server response and is a single path segment. It is rooted
+	// first, because url.PathEscape leaves a bare ".." untouched and JoinPath would resolve it.
+	repoKey := strings.TrimPrefix(path.Join("/", r.Repo), "/")
+	urlp = urlp.JoinPath("artifactory", "api", "helm", url.PathEscape(repoKey))
 	repo := urlp.String()
 
 	return helm.New(chart, repo), nil
