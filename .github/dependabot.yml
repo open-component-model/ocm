@@ -24,6 +24,17 @@ updates:
     ignore:
       - dependency-name: "github.com/mikefarah/yq/v4"
         versions: [ ">4.48.1"]
+      # TODO: Remove once Helm supports Kubernetes 1.38, helm.sh/helm/v4 v4.3.3 fails to compile against k8s.io/client-go v0.38.0
+      - dependency-name: "k8s.io/api"
+        versions: [ ">=0.38.0"]
+      - dependency-name: "k8s.io/apiextensions-apiserver"
+        versions: [ ">=0.38.0"]
+      - dependency-name: "k8s.io/apimachinery"
+        versions: [ ">=0.38.0"]
+      - dependency-name: "k8s.io/cli-runtime"
+        versions: [ ">=0.38.0"]
+      - dependency-name: "k8s.io/client-go"
+        versions: [ ">=0.38.0"]
   - package-ecosystem: "gomod"
     directory: "/tools"
     groups:
