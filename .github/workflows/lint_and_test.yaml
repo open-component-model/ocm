@@ -121,7 +121,7 @@ jobs:
         run: make check
 
   codespell: # call reusable workflow from central '.github' repo
-    uses: open-component-model/.github/.github/workflows/codespell.yml@a402fc5e998e7e73e5529607b41345059ee63cb3 # main
+    uses: open-component-model/.github/.github/workflows/codespell.yml@44d901e70950fcc27e6b56f0edda5ed0294bf092 # main
     with:
       codespell-ignore: .github/config/wordlist.txt
       codespell-files-glob: ./**/*.y*ml ./**/*.go
