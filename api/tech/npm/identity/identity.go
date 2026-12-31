@@ -2,6 +2,8 @@ package identity
 
 import (
 	"net/url"
+	"path"
+	"strings"
 
 	"ocm.software/ocm/api/credentials/cpi"
 	"ocm.software/ocm/api/credentials/identity/hostpath"
@@ -48,7 +50,11 @@ func IdentityMatcher(pattern, cur, id cpi.ConsumerIdentity) bool {
 }
 
 func GetConsumerId(rawURL, groupId string) (cpi.ConsumerIdentity, error) {
-	_url, err := url.JoinPath(rawURL, groupId)
+	// The name is rooted below the registry URL, like the request URLs built from it. Without this
+	// a name like "../other/pkg" selects the credentials of a sibling path, and url.PathEscape
+	// leaves a bare ".." untouched.
+	groupId = strings.TrimPrefix(path.Join("/", groupId), "/")
+	_url, err := url.JoinPath(rawURL, url.PathEscape(groupId))
 	if err != nil {
 		return nil, err
 	}
